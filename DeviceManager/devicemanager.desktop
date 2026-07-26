@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Device Manager
+GenericName=Hardware Browser
+Comment=Browse every device in the machine in one hierarchical view
+Exec=devicemanager
+Icon=computer
+Terminal=false
+Categories=System;Settings;HardwareSettings;Qt;
+Keywords=hardware;device;pci;usb;i2c;driver;sysfs;lspci;lsusb;
+StartupNotify=true

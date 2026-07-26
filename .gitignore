@@ -1,0 +1,8 @@
+# CMake
+/build*/
+/Bin/
+CMakeUserPresets.json
+*/build*/
+
+# Source snapshots kept outside version control
+*.zip
