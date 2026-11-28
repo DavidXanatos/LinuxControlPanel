@@ -2,7 +2,7 @@
 
 All notable changes to LinuxControlPanel are listed here, newest first.
 
-## [Unreleased]
+## [1.0.1] - 2026-11-28
 
 ### Added
 
