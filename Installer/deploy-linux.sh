@@ -50,6 +50,17 @@ if [ ! -d "$QTLIB" ]; then
 	exit 1
 fi
 
+# Every program of the suite runs this after it is linked, and a parallel
+# build links several at once: one at a time, or two of them copy the same
+# library together ("cp: cannot create regular file ...: File exists").
+mkdir -p "$APPDIR/lib"
+if command -v flock >/dev/null 2>&1; then
+	# Outside the bundle, so it is not shipped; one lock per output folder.
+	LOCK="${TMPDIR:-/tmp}/lcp-deploy-$(printf '%s' "$APPDIR" | cksum | cut -d' ' -f1).lock"
+	exec 9>"$LOCK"
+	flock 9
+fi
+
 mkdir -p "$APPDIR/lib"
 
 #
@@ -131,8 +142,9 @@ copy_lib()
 		return 0
 	fi
 
-	cp -L "$src" "$dst"
-	chmod 644 "$dst"
+	cp -L "$src" "$dst.tmp.$$"
+	chmod 644 "$dst.tmp.$$"
+	mv -f "$dst.tmp.$$" "$dst"
 	copied=$((copied + 1))
 }
 
@@ -242,8 +254,9 @@ for rel in $PLUGINS; do
 
 	dst="$dstdir/$(basename "$rel")"
 	if [ ! -f "$dst" ] || [ "$src" -nt "$dst" ]; then
-		cp -L "$src" "$dst"
-		chmod 755 "$dst"
+		cp -L "$src" "$dst.tmp.$$"
+		chmod 755 "$dst.tmp.$$"
+		mv -f "$dst.tmp.$$" "$dst"
 		copied=$((copied + 1))
 	else
 		skipped=$((skipped + 1))
