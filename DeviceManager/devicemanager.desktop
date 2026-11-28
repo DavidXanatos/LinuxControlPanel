@@ -7,6 +7,6 @@ Comment=Browse every device in the machine in one hierarchical view
 Exec=devicemanager
 Icon=computer
 Terminal=false
-Categories=System;Settings;HardwareSettings;Qt;
+Categories=System;Qt;
 Keywords=hardware;device;pci;usb;i2c;driver;sysfs;lspci;lsusb;
 StartupNotify=true

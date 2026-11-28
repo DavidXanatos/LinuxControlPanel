@@ -1,9 +1,12 @@
 #include "ui/MainWindow.h"
 
+#include "lcp/AppShell.h"
+
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QGuiApplication>
 #include <QTextStream>
+#include <QTimer>
 
 #include <memory>
 
@@ -63,11 +66,8 @@ int main(int argc, char *argv[])
     else
         app = std::make_unique<QApplication>(argc, argv);
 
-    QCoreApplication::setApplicationName(QStringLiteral("Device Manager"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("1.0.0"));
-    QCoreApplication::setOrganizationName(QStringLiteral("DeviceManager"));
-    if (!wantsReport)
-        QGuiApplication::setDesktopFileName(QStringLiteral("devicemanager"));
+    // Its settings have always been under ~/.config/DeviceManager/: kept there.
+    Lcp::setupApplication(QStringLiteral("Device Manager"), QStringLiteral("devicemanager"), QStringLiteral("DeviceManager"));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
@@ -89,9 +89,11 @@ int main(int argc, char *argv[])
         QStringLiteral("all"),
         QStringLiteral("Include hidden kernel plumbing devices."));
 
+
     parser.addOption(reportOption);
     parser.addOption(htmlOption);
     parser.addOption(hiddenOption);
+    Lcp::addElevatedReadyOption(parser);
     parser.process(*app);
 
     if (parser.isSet(reportOption))
@@ -99,5 +101,6 @@ int main(int argc, char *argv[])
 
     MainWindow window;
     window.show();
+    Lcp::signalReadyIfAsked(parser, &window);
     return QCoreApplication::exec();
 }

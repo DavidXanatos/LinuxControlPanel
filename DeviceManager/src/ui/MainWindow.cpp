@@ -9,13 +9,18 @@
 #include "ui/DeviceSummaryPane.h"
 #include "ui/IconProvider.h"
 #include "ui/PropertiesDialog.h"
+#include "lcp/AppShell.h"
+#include "lcp/RootRestart.h"
 
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QComboBox>
+#include <QDesktopServices>
 #include <QDockWidget>
+#include <QFile>
 #include <QFileDialog>
 #include <QHeaderView>
 #include <QLabel>
@@ -27,10 +32,14 @@
 #include <QSaveFile>
 #include <QSettings>
 #include <QShortcut>
+#include <QProcess>
 #include <QStatusBar>
+#include <QTimer>
 #include <QToolBar>
 #include <QTreeView>
+#include <QUrl>
 #include <QtConcurrent/QtConcurrentRun>
+
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent),
@@ -46,7 +55,10 @@ MainWindow::MainWindow(QWidget *parent)
       m_problemLabel(new QLabel(this)),
       m_progress(new QProgressBar(this))
 {
-    setWindowTitle(QStringLiteral("Device Manager"));
+    // Said in the title, as an elevated window is on Windows: as root the
+    // detail panes show what dmidecode and friends refuse a user.
+    setWindowTitle(ToolRunner::runningAsRoot() ? QStringLiteral("Device Manager (root)")
+                                               : QStringLiteral("Device Manager"));
     setWindowIcon(m_icons->categoryIcon(Category::Computer));
 
     m_model = new DeviceTreeModel(m_icons, this);
@@ -125,6 +137,26 @@ void MainWindow::createActions()
     m_exportAction->setStatusTip(
         QStringLiteral("Write every device and every property to a text or HTML file"));
     connect(m_exportAction, &QAction::triggered, this, &MainWindow::exportReport);
+
+    m_restartAsRootAction = new QAction(QStringLiteral("Restart as &root"), this);
+    m_restartAsRootAction->setStatusTip(
+        QStringLiteral("Open Device Manager again with root rights (asks for authentication) "
+                       "and close this window"));
+    // Already root, or no pkexec to get there with: nothing to restart into.
+    m_restartAsRootAction->setEnabled(RootRestart::possible());
+    connect(m_restartAsRootAction, &QAction::triggered, this, &MainWindow::restartAsRoot);
+    // The window closes only once the root one is up; a cancelled or refused
+    // authentication leaves it as it is.
+    m_rootRestart = new RootRestart(this);
+    connect(m_rootRestart, &RootRestart::waiting, this, [this] {
+        m_restartAsRootAction->setEnabled(false);
+        statusBar()->showMessage(QStringLiteral("Waiting for authentication…"));
+    });
+    connect(m_rootRestart, &RootRestart::succeeded, this, &QWidget::close);
+    connect(m_rootRestart, &RootRestart::failed, this, [this](const QString &why) {
+        m_restartAsRootAction->setEnabled(RootRestart::possible());
+        statusBar()->showMessage(QStringLiteral("Not restarted as root: %1").arg(why), 8000);
+    });
 
     m_copyAction = new QAction(QStringLiteral("&Copy device summary"), this);
     m_copyAction->setShortcut(QKeySequence::Copy);
@@ -221,6 +253,8 @@ void MainWindow::createMenus()
     QMenu *fileMenu = menuBar()->addMenu(QStringLiteral("&File"));
     fileMenu->addAction(m_exportAction);
     fileMenu->addSeparator();
+    fileMenu->addAction(m_restartAsRootAction);
+    fileMenu->addSeparator();
     QAction *quit = fileMenu->addAction(QStringLiteral("&Quit"), this, &QWidget::close);
     quit->setShortcut(QKeySequence::Quit);
 
@@ -259,9 +293,7 @@ void MainWindow::createMenus()
     deviceMenu->addSeparator();
     deviceMenu->addAction(m_nextProblemAction);
 
-    QMenu *helpMenu = menuBar()->addMenu(QStringLiteral("&Help"));
-    helpMenu->addAction(QStringLiteral("&About"), this, &MainWindow::showAbout);
-    helpMenu->addAction(QStringLiteral("About &Qt"), qApp, &QApplication::aboutQt);
+    Lcp::addHelpMenu(this, QStringLiteral("Device Manager"), [this] { showAbout(); });
 }
 
 void MainWindow::createToolBar()
@@ -275,16 +307,37 @@ void MainWindow::createToolBar()
     bar->addAction(m_propertiesAction);
     bar->addSeparator();
 
+    // The grouping: one dropdown, as Windows' Device Manager offers it under
+    // View. The View menu's radio items (and Ctrl+1..4) remain; the two mirror
+    // each other, so either way in leaves both showing the current grouping.
     auto *label = new QLabel(QStringLiteral("  View: "), this);
     bar->addWidget(label);
-    for (QAction *action : m_viewGroup->actions()) {
-        auto *modeAction = bar->addAction(action->text());
-        modeAction->setCheckable(true);
-        modeAction->setChecked(action->isChecked());
-        // Mirror the menu action both ways so either entry point stays in sync.
-        connect(modeAction, &QAction::triggered, action, &QAction::trigger);
-        connect(action, &QAction::toggled, modeAction, &QAction::setChecked);
+    m_viewCombo = new QComboBox(this);
+    m_viewCombo->setToolTip(QStringLiteral("How devices are grouped (Ctrl+1 … Ctrl+4)"));
+    m_viewCombo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    const QList<QAction *> modeActions = m_viewGroup->actions();
+    for (QAction *action : modeActions) {
+        m_viewCombo->addItem(action->text().remove(u'&'), action->data());
+        if (action->isChecked())
+            m_viewCombo->setCurrentIndex(m_viewCombo->count() - 1);
+        connect(action, &QAction::toggled, this, [this, action](bool on) {
+            if (!on)
+                return;
+            const int i = m_viewCombo->findData(action->data());
+            if (i >= 0 && i != m_viewCombo->currentIndex()) {
+                const QSignalBlocker block(m_viewCombo); // no echo back into the action
+                m_viewCombo->setCurrentIndex(i);
+            }
+        });
     }
+    connect(m_viewCombo, &QComboBox::activated, this, [this, modeActions](int index) {
+        const QVariant mode = m_viewCombo->itemData(index);
+        for (QAction *action : modeActions) {
+            if (action->data() == mode && !action->isChecked())
+                action->trigger(); // checks it and rebuilds the tree
+        }
+    });
+    bar->addWidget(m_viewCombo);
 
     bar->addSeparator();
     m_search = new QLineEdit(this);
@@ -685,6 +738,11 @@ void MainWindow::updateStatusBar()
         m_problemLabel->setStyleSheet(QStringLiteral("color: #3a7a3a;"));
         m_problemLabel->setToolTip(QString());
     }
+}
+
+void MainWindow::restartAsRoot()
+{
+    m_rootRestart->start();
 }
 
 void MainWindow::showAbout()

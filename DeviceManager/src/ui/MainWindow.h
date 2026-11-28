@@ -8,6 +8,10 @@
 #include <QMainWindow>
 #include <QSet>
 
+#include <memory>
+
+class RootRestart;
+
 class DeviceFilterProxy;
 class DeviceSummaryPane;
 class DeviceTreeModel;
@@ -15,7 +19,10 @@ class IconProvider;
 
 class QAction;
 class QActionGroup;
+class QComboBox;
 class QDockWidget;
+class QTemporaryDir;
+class QTimer;
 class QLabel;
 class QLineEdit;
 class QProgressBar;
@@ -46,6 +53,7 @@ private slots:
     void collapseAll();
     void showAbout();
     void jumpToNextProblem();
+    void restartAsRoot();
 
 private:
     void createActions();
@@ -100,7 +108,12 @@ private:
     QAction *m_copyAction;
     QAction *m_copyPathAction;
     QAction *m_nextProblemAction;
+    QAction *m_restartAsRootAction = nullptr;
     QActionGroup *m_viewGroup;
+    QComboBox *m_viewCombo = nullptr; // the toolbar's grouping, mirroring m_viewGroup
+
+    // "Restart as root": pkexec, and the wait for the root window.
+    RootRestart *m_rootRestart = nullptr;
     QAction *m_columnActions[4] = {nullptr, nullptr, nullptr, nullptr};
 
     TreeBuilder::ViewMode m_viewMode = TreeBuilder::ViewMode::ByType;

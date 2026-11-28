@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Event Viewer
+GenericName=Log Viewer
+Comment=Browse the system's events: the systemd journal and the log files in /var/log
+Exec=eventviewer
+Icon=utilities-log-viewer
+Terminal=false
+Categories=System;Qt;
+Keywords=log;logs;journal;journalctl;events;syslog;dmesg;errors;
+StartupNotify=true

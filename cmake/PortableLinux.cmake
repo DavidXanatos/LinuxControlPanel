@@ -98,3 +98,16 @@ function(lcp_bundle_qt target)
         COMMENT "Bundling Qt runtime into ${LCP_OUTPUT_DIR}"
         VERBATIM)
 endfunction()
+
+# ---------------------------------------------------------------------------
+# The suite's shared library (Common/): restarting as root, the desktop user
+# behind pkexec, the Help menu, the information bar, the list of tools. Added
+# once per build tree -- by the umbrella build, or here by a component that is
+# configured on its own.
+# ---------------------------------------------------------------------------
+function(lcp_use_common target)
+    if(NOT TARGET lcp_common)
+        add_subdirectory("${LCP_TOP_SOURCE_DIR}/Common" "${CMAKE_BINARY_DIR}/lcp_common")
+    endif()
+    target_link_libraries(${target} PRIVATE lcp_common)
+endfunction()

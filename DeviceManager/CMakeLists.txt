@@ -68,6 +68,7 @@ qt_add_executable(devicemanager
 target_include_directories(devicemanager PRIVATE src)
 
 target_link_libraries(devicemanager PRIVATE Qt6::Widgets Qt6::Concurrent)
+lcp_use_common(devicemanager)
 
 target_compile_options(devicemanager PRIVATE
     -Wall -Wextra -Wpedantic -Wno-unused-parameter)

@@ -32,11 +32,19 @@ include(PortableLinux)
 
 lcp_autodetect_qt()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Concurrent)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Concurrent Network)
 qt_standard_project_setup()
 
 lcp_setup_output_and_rpath()
 
+add_subdirectory(Common)
 add_subdirectory(DeviceManager)
+add_subdirectory(EventViewer)
+add_subdirectory(ServiceManager)
+add_subdirectory(UserManager)
+add_subdirectory(TaskScheduler)
+add_subdirectory(NetworkSettings)
+add_subdirectory(ConfigEdit)
+add_subdirectory(ControlPanel)
 
 message(STATUS "LinuxControlPanel: output -> ${LCP_OUTPUT_DIR} (bundle Qt: ${LCP_BUNDLE_QT})")

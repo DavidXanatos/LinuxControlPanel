@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ConfigEdit
+GenericName=Configuration Editor
+Comment=Browse and edit every configuration file: /etc and your hidden settings
+Exec=configedit %f
+Icon=configedit
+Terminal=false
+MimeType=text/plain;
+Categories=System;Qt;
+Keywords=regedit;registry;config;configuration;etc;dotfiles;settings;editor;
+StartupNotify=true

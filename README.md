@@ -8,12 +8,27 @@ advanced system configuration options through a unified interface.
 | Component | Status | Description |
 |---|---|---|
 | [DeviceManager](DeviceManager/) | working | A Device Manager work-alike: one hierarchical view of every device in the machine, built from `/sys/devices`, with a tabbed property sheet behind each node. |
+| [EventViewer](EventViewer/) | working | An Event Viewer work-alike: the systemd journal by log, service, program and boot -- newest first, filterable, live -- plus the text logs in `/var/log`. |
+| [ServiceManager](ServiceManager/) | working | A Services work-alike: every systemd service with Windows' status and startup type, to start, stop, restart, reload and enable, disable or mask -- through polkit, no root needed. |
+| [UserManager](UserManager/) | working | A Local Users and Groups work-alike: accounts and groups to create, edit (rename, groups, shell, home, lock, expiry, password rules) and delete, through the shadow tools. |
+| [TaskScheduler](TaskScheduler/) | working | A Task Scheduler work-alike: systemd timers, crontabs, the periodic scripts and anacron in one library, with triggers in words and the next runs; create cron jobs and timers. |
+| [NetworkSettings](NetworkSettings/) | working | A Network Connections work-alike for NetworkManager: adapters with status and live activity, connection properties (IPv4/IPv6, DNS, MTU, MAC), Wi-Fi, computer name, troubleshooter. |
+| [ConfigEdit](ConfigEdit/) | working | A registry editor for Linux: every configuration file (/etc, hidden settings in the home folder) in a tree, edited with highlighting, find/replace, find in all files, and careful saving (owner, links, encoding kept; sudoers checked by visudo). |
+| [ControlPanel](ControlPanel/) | working | The Control Panel itself: the tools by category or as icons, search -- also by Windows names (`services.msc`, `regedit`, `ncpa.cpl`) -- and File → Add Tools to Start Menu. |
+| [Common](Common/) | library | What the tools share: Restart as root, the desktop user behind pkexec, the Help menu, the information bar, the list of tools. |
 
 ## Build
 
 ```sh
 ./build.sh
 ./Bin/linux-$(uname -m)/devicemanager
+./Bin/linux-$(uname -m)/eventviewer
+./Bin/linux-$(uname -m)/servicemanager
+./Bin/linux-$(uname -m)/usermanager
+./Bin/linux-$(uname -m)/taskscheduler
+./Bin/linux-$(uname -m)/networksettings
+./Bin/linux-$(uname -m)/configedit
+./Bin/linux-$(uname -m)/controlpanel
 ```
 
 `build.sh` finds Qt under `~/Qt/6.x/{gcc_64,gcc_arm64}`; override with `QT_DIR`,
@@ -30,6 +45,13 @@ libpci or libusb headers. Each component also configures standalone:
 
 ```sh
 cmake -S DeviceManager -B build
+cmake -S EventViewer -B build-ev
+cmake -S ServiceManager -B build-sm
+cmake -S UserManager -B build-um
+cmake -S TaskScheduler -B build-ts
+cmake -S NetworkSettings -B build-ns
+cmake -S ConfigEdit -B build-ce
+cmake -S ControlPanel -B build-cp
 ```
 
 Everything lands in `Bin/linux-<arch>/`, so several components share one copy of

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Services
+GenericName=Service Manager
+Comment=Start, stop and configure the system's services (systemd)
+Exec=servicemanager
+Icon=preferences-system-services
+Terminal=false
+Categories=System;Qt;
+Keywords=services;systemd;systemctl;daemon;start;stop;enable;disable;startup;
+StartupNotify=true

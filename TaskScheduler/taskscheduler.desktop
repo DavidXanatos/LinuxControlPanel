@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Task Scheduler
+GenericName=Scheduled Tasks
+Comment=See and manage scheduled tasks: systemd timers, cron jobs and anacron
+Exec=taskscheduler
+Icon=chronometer
+Terminal=false
+Categories=System;Qt;
+Keywords=cron;crontab;timer;systemd;schedule;anacron;tasks;jobs;
+StartupNotify=true

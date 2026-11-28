@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Users and Groups
+GenericName=Account Manager
+Comment=Create and manage local user accounts and groups
+Exec=usermanager
+Icon=system-users
+Terminal=false
+Categories=System;Qt;
+Keywords=users;groups;accounts;password;useradd;usermod;sudo;
+StartupNotify=true

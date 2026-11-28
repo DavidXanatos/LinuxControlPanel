@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Network Settings
+GenericName=Network Connections
+Comment=Network adapters, connections, IP addresses, DNS and Wi-Fi
+Exec=networksettings
+Icon=preferences-system-network
+Terminal=false
+Categories=Settings;Qt;
+Keywords=network;ethernet;wifi;ip;dns;dhcp;adapter;networkmanager;hostname;
+StartupNotify=true

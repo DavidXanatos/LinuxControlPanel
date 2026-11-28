@@ -53,6 +53,9 @@ everything else still works.
 
 ## Views
 
+Picked from the **View** dropdown in the toolbar, the View menu, or the
+shortcut; all three stay in step.
+
 | View | Shortcut | What it shows |
 |---|---|---|
 | Devices by type | `Ctrl+1` | Windows-style category folders (default) |
@@ -126,6 +129,17 @@ Everything works unprivileged. Running as root additionally exposes DMI serials
 and UUIDs, full PCI capability decoding in `lspci`, `dmidecode` (the only source
 of per-DIMM memory detail), SMART data, and `i2cdetect` bus scans. The About box
 lists what is currently available.
+
+**File → Restart as root** does it from the GUI, like "Run as administrator":
+it starts Device Manager again through `pkexec` (polkit asks for the password)
+and closes this window once the root one is up -- not before, so a cancelled or
+refused authentication leaves the window open and says so in the status bar.
+The root window's title ends in "(root)". `pkexec` starts its program with an
+empty environment, so the display (`DISPLAY`/`XAUTHORITY`, or `WAYLAND_DISPLAY`
+by its full path) and the desktop session variables are handed over, and the
+root window wears the same theme. The two instances talk through a file the root
+one creates in the user's private temporary folder (the hidden
+`--elevated-ready` option). Disabled when already root or without `pkexec`.
 
 ## Layout
 
