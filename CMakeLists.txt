@@ -45,6 +45,7 @@ add_subdirectory(UserManager)
 add_subdirectory(TaskScheduler)
 add_subdirectory(NetworkSettings)
 add_subdirectory(ConfigEdit)
+add_subdirectory(Router)
 add_subdirectory(ControlPanel)
 
 message(STATUS "LinuxControlPanel: output -> ${LCP_OUTPUT_DIR} (bundle Qt: ${LCP_BUNDLE_QT})")

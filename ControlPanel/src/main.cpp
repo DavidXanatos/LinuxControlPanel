@@ -23,19 +23,26 @@ int main(int argc, char *argv[])
     Lcp::addElevatedReadyOption(parser);
     parser.process(app);
 
+    QString applet;
     if (!parser.positionalArguments().isEmpty()) {
         const QString command = parser.positionalArguments().join(u' ');
-        if (const Lcp::Component *c = Launcher::byCommand(command)) {
+        const Lcp::Component *c = Launcher::byCommand(command);
+        if (c && !c->applet.isEmpty()) {
+            applet = c->applet; // one of ours: the window, opened at it
+        } else if (c) {
             QString error;
             if (Launcher::start(*c, &error))
                 return 0;
             QTextStream(stderr) << error << Qt::endl;
             return 1;
+        } else {
+            QTextStream(stderr) << "No tool is called \"" << command << "\"; opening the Control Panel." << Qt::endl;
         }
-        QTextStream(stderr) << "No tool is called \"" << command << "\"; opening the Control Panel." << Qt::endl;
     }
 
     MainWindow window;
+    if (!applet.isEmpty())
+        window.navigate(QStringLiteral("applet:") + applet, false);
     window.show();
     Lcp::signalReadyIfAsked(parser, &window);
     return QApplication::exec();

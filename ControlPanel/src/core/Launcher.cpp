@@ -13,8 +13,6 @@
 #include <QStandardPaths>
 
 #include <algorithm>
-#include <sys/stat.h>
-#include <unistd.h>
 
 namespace {
 
@@ -28,28 +26,10 @@ QString entryName(const QString &program)
     return QStringLiteral("linuxcp-%1.desktop").arg(program);
 }
 
-/// As root in the desktop user's home: give back what we made.
-void giveToDesktopUser(const QString &path)
+/// An applet's entry is "linuxcp-controlpanel-<applet>.desktop".
+QString entryName(const Lcp::Component &c)
 {
-    if (!Lcp::isRoot())
-        return;
-    struct stat home;
-    if (::stat(QFile::encodeName(Lcp::desktopHome()).constData(), &home) == 0)
-        if (::chown(QFile::encodeName(path).constData(), home.st_uid, home.st_gid) != 0)
-            return;
-}
-
-bool mkpathFor(const QString &dir)
-{
-    // Each folder made, from the home down, belongs to its user.
-    QStringList made;
-    for (QString d = dir; !QFileInfo::exists(d) && d.startsWith(Lcp::desktopHome() + u'/'); d = QFileInfo(d).absolutePath())
-        made.prepend(d);
-    if (!QDir().mkpath(dir))
-        return false;
-    for (const QString &d : made)
-        giveToDesktopUser(d);
-    return true;
+    return entryName(c.applet.isEmpty() ? c.program : QStringLiteral("controlpanel-") + c.applet);
 }
 
 bool writeFile(const QString &path, const QByteArray &data, QString *error)
@@ -64,7 +44,7 @@ bool writeFile(const QString &path, const QByteArray &data, QString *error)
         *error = QStringLiteral("%1: %2").arg(path, f.errorString());
         return false;
     }
-    giveToDesktopUser(path);
+    Lcp::giveToDesktopUser(path);
     return true;
 }
 
@@ -95,6 +75,8 @@ QString quoteExec(const QString &path)
 
 QString Launcher::programPath(const Lcp::Component &component)
 {
+    if (!component.applet.isEmpty())
+        return QCoreApplication::applicationFilePath(); // built in here
     const QString here = QDir(QCoreApplication::applicationDirPath()).filePath(component.program);
     if (QFileInfo(here).isExecutable())
         return here;
@@ -109,7 +91,9 @@ bool Launcher::start(const Lcp::Component &component, QString *error)
                      .arg(component.title, component.program);
         return false;
     }
-    if (!QProcess::startDetached(path, {})) {
+    // An applet: the Control Panel again, opened at it ("controlpanel desk.cpl").
+    const QStringList args = component.applet.isEmpty() ? QStringList() : QStringList{component.windowsName};
+    if (!QProcess::startDetached(path, args)) {
         *error = QStringLiteral("%1 could not be started.").arg(path);
         return false;
     }
@@ -129,7 +113,7 @@ const Lcp::Component *Launcher::byCommand(const QString &text)
             return &c;
         for (const QString &k : c.keywords)
             if (t == k.toLower() && (k.contains(u'.') || k == QLatin1String("regedit") || k == QLatin1String("regedt32")
-                                     || k == QLatin1String("hdwwiz") || k == QLatin1String("netplwiz")))
+                                     || k == QLatin1String("hdwwiz") || k == QLatin1String("netplwiz") || k == QLatin1String("winbox")))
                 return &c; // the Windows commands among the keywords
     }
     return nullptr;
@@ -175,7 +159,7 @@ QStringList Launcher::menuEntries()
     QStringList out{entryName(QStringLiteral("controlpanel"))};
     for (const Lcp::Component &c : Lcp::components())
         if (!programPath(c).isEmpty())
-            out << entryName(c.program);
+            out << entryName(c);
     return out;
 }
 
@@ -187,7 +171,7 @@ bool Launcher::inStartMenu()
 bool Launcher::addToStartMenu(QString *error)
 {
     const QString apps = applicationsFolder();
-    if (!mkpathFor(apps)) {
+    if (!Lcp::makePathForDesktopUser(apps)) {
         *error = QStringLiteral("%1 could not be created.").arg(apps);
         return false;
     }
@@ -208,7 +192,7 @@ bool Launcher::addToStartMenu(QString *error)
         // An icon the theme does not have (ConfigEdit's) comes from our resources.
         QString icon = c.icon;
         if (!QIcon::hasThemeIcon(c.icon) && QFileInfo::exists(QStringLiteral(":/icons/%1.svg").arg(c.icon))) {
-            if (!mkpathFor(iconsFolder()))
+            if (!Lcp::makePathForDesktopUser(iconsFolder()))
                 return false;
             QFile res(QStringLiteral(":/icons/%1.svg").arg(c.icon));
             res.open(QIODevice::ReadOnly);
@@ -219,8 +203,9 @@ bool Launcher::addToStartMenu(QString *error)
         QStringList keywords = c.keywords;
         keywords.prepend(c.windowsName);
         keywords.removeDuplicates();
-        if (!writeFile(apps + u'/' + entryName(c.program),
-                       desktopEntry(c.title, QString(), c.description, quoteExec(path), icon, keywords,
+        const QString exec = c.applet.isEmpty() ? quoteExec(path) : quoteExec(path) + u' ' + c.windowsName;
+        if (!writeFile(apps + u'/' + entryName(c),
+                       desktopEntry(c.title, QString(), c.description, exec, icon, keywords,
                                     // One main category each, or the menu shows it twice.
                                     c.administrativeTool ? QStringLiteral("System;Qt;") : QStringLiteral("Settings;Qt;")),
                        error))

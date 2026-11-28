@@ -30,7 +30,8 @@ class MainWindow : public QMainWindow
 public:
     explicit MainWindow(QWidget *parent = nullptr);
 
-    /// "home", "category:<name>", "all", "folder:<id>", "search:<text>".
+    /// "home", "category:<name>", "all", "folder:<id>", "search:<text>",
+    /// "applet:<id>" (one built in: Appearance).
     void navigate(const QString &place, bool remember = true);
     /// Runs \a command as Win+R would: a Windows name or a tool's title.
     bool runCommand(const QString &command);
@@ -46,6 +47,11 @@ private:
     void createMenus();
     QWidget *buildHome();
     QWidget *buildCategoryPage(const QString &category);
+    QWidget *buildNav(const QString &current, QWidget *parent);
+    QWidget *buildAppearanceApplet();
+    /// After the style or the icons changed: everything drawn again.
+    void refreshLook();
+    void applyIcons();
     void fillList(const QList<const Lcp::Component *> &items, bool withFolders);
     void launch(const Lcp::Component &component);
     void onLink(const QString &link);

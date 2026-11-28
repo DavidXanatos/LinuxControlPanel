@@ -19,5 +19,11 @@ QString desktopUserName();
 QString desktopHome();
 /// pkexec is there to restart with (and we are not root already).
 bool canElevate();
+/// As root, a file or folder made in the desktop user's home is given to
+/// them (owner and group of the home); otherwise nothing to do.
+void giveToDesktopUser(const QString &path);
+/// Makes \a dir and its missing parents, each given to the desktop user
+/// when it lies in their home.
+bool makePathForDesktopUser(const QString &dir);
 
 } // namespace Lcp

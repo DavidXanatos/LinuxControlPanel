@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Router and Firewall
+GenericName=Firewall and Router Configuration
+Comment=Firewall (nftables), NAT, interfaces, routes, DHCP, DNS and queues, as WinBox does for routers
+Exec=router
+Icon=security-high
+Terminal=false
+Categories=System;Qt;
+Keywords=firewall;wf.msc;firewall.cpl;winbox;nftables;iptables;nat;masquerade;port forwarding;routing;routes;vlan;bridge;bond;wireguard;dhcp;dns;dnsmasq;qos;
+StartupNotify=true

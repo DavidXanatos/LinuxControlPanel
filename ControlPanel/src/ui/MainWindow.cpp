@@ -2,12 +2,21 @@
 
 #include "core/Launcher.h"
 #include "lcp/AppShell.h"
+#include "lcp/Appearance.h"
 #include "lcp/Elevation.h"
 #include "lcp/RootRestart.h"
 
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
+#include <QButtonGroup>
+#include <QCheckBox>
+#include <QGroupBox>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QRadioButton>
+#include <QSlider>
+#include <QTimer>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QFileInfo>
@@ -43,6 +52,26 @@ QIcon folderIcon(const Lcp::Folder &f)
 {
     const QIcon icon = QIcon::fromTheme(f.icon);
     return icon.isNull() ? Lcp::themedIcon("folder", QStyle::SP_DirIcon) : icon;
+}
+
+/// What links and list items name a component by: its program, or for an
+/// applet built in here "applet:<id>".
+QString keyOf(const Lcp::Component &c)
+{
+    return c.applet.isEmpty() ? c.program : QStringLiteral("applet:") + c.applet;
+}
+
+const Lcp::Component *byKey(const QString &key)
+{
+    for (const Lcp::Component &c : Lcp::components())
+        if (keyOf(c) == key)
+            return &c;
+    return nullptr;
+}
+
+QString headingColor()
+{
+    return QApplication::palette().color(QPalette::Base).lightness() < 128 ? QStringLiteral("#9ec5ff") : QStringLiteral("#1e3c78");
 }
 
 /// Folders that hold at least one tool: only those are shown.
@@ -121,10 +150,10 @@ MainWindow::MainWindow(QWidget *parent)
       m_rootRestart(new RootRestart(this))
 {
     setWindowTitle(Lcp::isRoot() ? QStringLiteral("Control Panel (root)") : QStringLiteral("Control Panel"));
-    setWindowIcon(Lcp::themedIcon("preferences-system", QStyle::SP_ComputerIcon));
     createActions();
     createWidgets();
     createMenus();
+    applyIcons();
 
     connect(m_rootRestart, &RootRestart::waiting, this, [this] {
         m_restartAsRootAction->setEnabled(false);
@@ -161,7 +190,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
 
 void MainWindow::createActions()
 {
-    m_backAction = new QAction(Lcp::themedIcon("go-previous", QStyle::SP_ArrowBack), QStringLiteral("&Back"), this);
+    m_backAction = new QAction(QStringLiteral("&Back"), this);
     m_backAction->setShortcut(QKeySequence::Back);
     connect(m_backAction, &QAction::triggered, this, [this] {
         if (m_back.isEmpty())
@@ -169,7 +198,7 @@ void MainWindow::createActions()
         m_forward.prepend(m_place);
         navigate(m_back.takeLast(), false);
     });
-    m_forwardAction = new QAction(Lcp::themedIcon("go-next", QStyle::SP_ArrowForward), QStringLiteral("&Forward"), this);
+    m_forwardAction = new QAction(QStringLiteral("&Forward"), this);
     m_forwardAction->setShortcut(QKeySequence::Forward);
     connect(m_forwardAction, &QAction::triggered, this, [this] {
         if (m_forward.isEmpty())
@@ -177,18 +206,21 @@ void MainWindow::createActions()
         m_back << m_place;
         navigate(m_forward.takeFirst(), false);
     });
-    m_upAction = new QAction(Lcp::themedIcon("go-up", QStyle::SP_ArrowUp), QStringLiteral("&Up"), this);
+    m_upAction = new QAction(QStringLiteral("&Up"), this);
     m_upAction->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Up));
     connect(m_upAction, &QAction::triggered, this, [this] {
         if (m_place.startsWith(QLatin1String("category:")) || m_place == QLatin1String("all") || m_place.startsWith(QLatin1String("search:")))
             navigate(m_view == View::Category ? QStringLiteral("home") : QStringLiteral("all"));
-        else if (m_place.startsWith(QLatin1String("folder:"))) {
+        else if (m_place.startsWith(QLatin1String("applet:"))) {
+            const Lcp::Component *c = byKey(m_place);
+            navigate(m_view == View::Category && c ? QStringLiteral("category:") + c->category : QStringLiteral("all"));
+        } else if (m_place.startsWith(QLatin1String("folder:"))) {
             const Lcp::Folder *f = Lcp::folder(m_place.mid(7));
             navigate(m_view == View::Category && f ? QStringLiteral("category:") + f->category : QStringLiteral("all"));
         }
     });
 
-    m_addMenuAction = new QAction(Lcp::themedIcon("list-add", QStyle::SP_FileDialogNewFolder), QStringLiteral("&Add Tools to Start Menu"), this);
+    m_addMenuAction = new QAction(QStringLiteral("&Add Tools to Start Menu"), this);
     connect(m_addMenuAction, &QAction::triggered, this, [this] {
         QString error;
         if (!Launcher::addToStartMenu(&error)) {
@@ -203,7 +235,7 @@ void MainWindow::createActions()
                                      .arg(Launcher::menuEntries().size() - 1)
                                      .arg(Launcher::applicationsFolder()));
     });
-    m_removeMenuAction = new QAction(Lcp::themedIcon("list-remove", QStyle::SP_TrashIcon), QStringLiteral("&Remove Tools from Start Menu"), this);
+    m_removeMenuAction = new QAction(QStringLiteral("&Remove Tools from Start Menu"), this);
     connect(m_removeMenuAction, &QAction::triggered, this, [this] {
         QString error;
         if (!Launcher::removeFromStartMenu(&error))
@@ -212,7 +244,7 @@ void MainWindow::createActions()
             statusBar()->showMessage(QStringLiteral("The tools are out of the start menu"), 5000);
         updateMenuActions();
     });
-    m_restartAsRootAction = new QAction(Lcp::themedIcon("security-high", QStyle::SP_VistaShield), QStringLiteral("Restart as &root"), this);
+    m_restartAsRootAction = new QAction(QStringLiteral("Restart as &root"), this);
     m_restartAsRootAction->setStatusTip(QStringLiteral("Open the Control Panel as root: the tools it starts are root too"));
     m_restartAsRootAction->setEnabled(RootRestart::possible());
     connect(m_restartAsRootAction, &QAction::triggered, m_rootRestart, [this] { m_rootRestart->start(); });
@@ -285,8 +317,7 @@ void MainWindow::createWidgets()
     QFont hf = m_listHeading->font();
     hf.setPointSizeF(hf.pointSizeF() * 1.5);
     m_listHeading->setFont(hf);
-    m_listHeading->setStyleSheet(QStringLiteral("color: %1").arg(QApplication::palette().color(QPalette::Base).lightness() < 128
-                                                                      ? QStringLiteral("#9ec5ff") : QStringLiteral("#1e3c78")));
+    m_listHeading->setStyleSheet(QStringLiteral("color: %1").arg(headingColor()));
     listTop->addWidget(m_listHeading, 1);
     listTop->addWidget(new QLabel(QStringLiteral("View by:"), m_listPage));
     m_viewCombo = new QComboBox(m_listPage);
@@ -307,9 +338,8 @@ void MainWindow::createWidgets()
             navigate(QStringLiteral("folder:") + program.mid(1));
             return;
         }
-        for (const Lcp::Component &c : Lcp::components())
-            if (c.program == program)
-                launch(c);
+        if (const Lcp::Component *c = byKey(program))
+            launch(*c);
     });
     listLayout->addWidget(m_list, 1);
 
@@ -367,8 +397,7 @@ QWidget *MainWindow::buildHome()
     QFont hf = heading->font();
     hf.setPointSizeF(hf.pointSizeF() * 1.6);
     heading->setFont(hf);
-    heading->setStyleSheet(QStringLiteral("color: %1").arg(QApplication::palette().color(QPalette::Base).lightness() < 128
-                                                               ? QStringLiteral("#9ec5ff") : QStringLiteral("#1e3c78")));
+    heading->setStyleSheet(QStringLiteral("color: %1").arg(headingColor()));
     top->addWidget(heading, 1);
     top->addWidget(new QLabel(QStringLiteral("View by:"), w));
     auto *combo = new QComboBox(w);
@@ -399,7 +428,7 @@ QWidget *MainWindow::buildHome()
         QStringList links;
         for (const Lcp::Component &c : Lcp::components())
             if (c.category == cat && topLevel(c))
-                links << link(QStringLiteral("tool:") + c.program, c.title, linkColor());
+                links << link(QStringLiteral("tool:") + keyOf(c), c.title, linkColor());
         for (const Lcp::Folder *f : usedFolders(cat))
             links << link(QStringLiteral("folder:") + f->id, f->title, linkColor());
         auto *sub = linkLabel(links.join(QStringLiteral("<br>")), w);
@@ -426,26 +455,7 @@ QWidget *MainWindow::buildCategoryPage(const QString &category)
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(0);
 
-    // Left: Control Panel Home and the other categories, as Windows' pane.
-    auto *nav = new QWidget(w);
-    nav->setObjectName(QStringLiteral("categoryNav"));
-    nav->setAttribute(Qt::WA_StyledBackground, true);
-    nav->setStyleSheet(QStringLiteral("#categoryNav { background: %1; }")
-                           .arg(QApplication::palette().color(QPalette::Base).lightness() < 128
-                                    ? QApplication::palette().color(QPalette::Base).lighter(130).name()
-                                    : QStringLiteral("#eef3fa")));
-    nav->setFixedWidth(220);
-    auto *navLayout = new QVBoxLayout(nav);
-    navLayout->setContentsMargins(18, 20, 12, 12);
-    navLayout->setSpacing(8);
-    QStringList navLinks{link(QStringLiteral("home"), QStringLiteral("Control Panel Home"), linkColor())};
-    for (const QString &c : Lcp::categories())
-        navLinks << (c == category ? QStringLiteral("<b>%1</b>").arg(c.toHtmlEscaped()) : link(QStringLiteral("category:") + c, c, linkColor()));
-    auto *navLabel = linkLabel(navLinks.join(QStringLiteral("<br><br>")), nav);
-    connect(navLabel, &QLabel::linkActivated, this, &MainWindow::onLink);
-    navLayout->addWidget(navLabel);
-    navLayout->addStretch(1);
-    row->addWidget(nav);
+    row->addWidget(buildNav(category, w));
 
     // Right: the category's tools, each with what it does.
     auto *content = new QWidget(w);
@@ -470,12 +480,202 @@ QWidget *MainWindow::buildCategoryPage(const QString &category)
     };
     for (const Lcp::Component &c : Lcp::components())
         if (c.category == category && topLevel(c))
-            addTool(componentIcon(c.icon), QStringLiteral("tool:") + c.program, c.title, c.description, c.windowsName);
+            addTool(componentIcon(c.icon), QStringLiteral("tool:") + keyOf(c), c.title, c.description, c.windowsName);
     for (const Lcp::Folder *f : usedFolders(category))
         addTool(folderIcon(*f), QStringLiteral("folder:") + f->id, f->title, f->description, QString());
     col->addStretch(1);
     row->addWidget(content, 1);
     return w;
+}
+
+QWidget *MainWindow::buildNav(const QString &current, QWidget *parent)
+{
+    // Control Panel Home and the categories, as Windows' left pane.
+    auto *nav = new QWidget(parent);
+    nav->setObjectName(QStringLiteral("categoryNav"));
+    nav->setAttribute(Qt::WA_StyledBackground, true);
+    nav->setStyleSheet(QStringLiteral("#categoryNav { background: %1; }")
+                           .arg(QApplication::palette().color(QPalette::Base).lightness() < 128
+                                    ? QApplication::palette().color(QPalette::Base).lighter(130).name()
+                                    : QStringLiteral("#eef3fa")));
+    nav->setFixedWidth(250);
+    auto *navLayout = new QVBoxLayout(nav);
+    navLayout->setContentsMargins(18, 20, 12, 12);
+    navLayout->setSpacing(8);
+    QStringList navLinks{link(QStringLiteral("home"), QStringLiteral("Control Panel Home"), linkColor())};
+    for (const QString &c : Lcp::categories())
+        navLinks << (c == current ? QStringLiteral("<b>%1</b>").arg(c.toHtmlEscaped()) : link(QStringLiteral("category:") + c, c, linkColor()));
+    auto *navLabel = linkLabel(navLinks.join(QStringLiteral("<br><br>")), nav);
+    connect(navLabel, &QLabel::linkActivated, this, &MainWindow::onLink);
+    navLayout->addWidget(navLabel);
+    navLayout->addStretch(1);
+    return nav;
+}
+
+QWidget *MainWindow::buildAppearanceApplet()
+{
+    const Lcp::Component *self = byKey(QStringLiteral("applet:appearance"));
+    auto *w = new QWidget;
+    w->setAutoFillBackground(true);
+    w->setBackgroundRole(QPalette::Base);
+    auto *row = new QHBoxLayout(w);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(0);
+    row->addWidget(buildNav(self ? self->category : QString(), w));
+
+    auto *content = new QWidget(w);
+    auto *col = new QVBoxLayout(content);
+    col->setContentsMargins(28, 20, 28, 20);
+    col->setSpacing(10);
+
+    auto *heading = new QLabel(QStringLiteral("Change the look of the LinuxCP tools"), content);
+    QFont hf = heading->font();
+    hf.setPointSizeF(hf.pointSizeF() * 1.5);
+    heading->setFont(hf);
+    heading->setStyleSheet(QStringLiteral("color: %1").arg(headingColor()));
+    col->addWidget(heading);
+    auto *intro = new QLabel(QStringLiteral("How the Control Panel and its tools draw their windows and icons. The Control "
+                                            "Panel changes at once, each tool the next time it starts."),
+                             content);
+    intro->setWordWrap(true);
+    col->addWidget(intro);
+
+    const Lcp::Appearance current = Lcp::loadAppearance();
+    const auto section = [&](const QString &title) {
+        col->addSpacing(12);
+        auto *t = new QLabel(QStringLiteral("<span style='color:%1;font-weight:600;font-size:12pt'>%2</span>")
+                                 .arg(titleColor(), title.toHtmlEscaped()),
+                             content);
+        col->addWidget(t);
+    };
+    const auto indented = [&](QWidget *child) {
+        auto *r = new QHBoxLayout;
+        r->setContentsMargins(18, 0, 0, 0);
+        r->addWidget(child);
+        r->addStretch(1);
+        col->addLayout(r);
+    };
+    const auto save = [this](const Lcp::Appearance &a) {
+        QString error;
+        if (!Lcp::saveAppearance(a, &error))
+            QMessageBox::warning(this, QStringLiteral("Appearance"), error);
+        Lcp::applyAppearance(a);
+        // After this slot: it redraws the applet, the sender among it.
+        QTimer::singleShot(0, this, &MainWindow::refreshLook);
+    };
+
+    // Windows and buttons, as Windows XP's Appearance tab called it.
+    section(QStringLiteral("Windows and buttons"));
+    const QString native = Lcp::nativeStyleName();
+    auto *nativeStyle = new QRadioButton(QStringLiteral("Native: the desktop's own style%1")
+                                             .arg(native.isEmpty() || native.compare(QLatin1String("fusion"), Qt::CaseInsensitive) == 0
+                                                      ? QString() : QStringLiteral(" (%1)").arg(native)),
+                                         content);
+    auto *fusionStyle = new QRadioButton(QStringLiteral("Fusion: Qt's own style, the same on every desktop and distribution"), content);
+    nativeStyle->setChecked(current.style == Lcp::Appearance::Style::Native);
+    fusionStyle->setChecked(current.style == Lcp::Appearance::Style::Fusion);
+    auto *styles = new QButtonGroup(content);
+    styles->addButton(nativeStyle);
+    styles->addButton(fusionStyle);
+    indented(nativeStyle);
+    indented(fusionStyle);
+    connect(styles, &QButtonGroup::buttonToggled, this, [save, fusionStyle](QAbstractButton *b, bool on) {
+        if (!on)
+            return;
+        Lcp::Appearance a = Lcp::loadAppearance();
+        a.style = b == fusionStyle ? Lcp::Appearance::Style::Fusion : Lcp::Appearance::Style::Native;
+        save(a);
+    });
+    // What the style draws, as it is now.
+    auto *sample = new QGroupBox(QStringLiteral("Preview"), content);
+    auto *sl = new QHBoxLayout(sample);
+    sl->addWidget(new QPushButton(QStringLiteral("Button"), sample));
+    auto *check = new QCheckBox(QStringLiteral("Check box"), sample);
+    check->setChecked(true);
+    sl->addWidget(check);
+    auto *combo = new QComboBox(sample);
+    combo->addItems({QStringLiteral("Drop-down list"), QStringLiteral("Second item")});
+    sl->addWidget(combo);
+    auto *slider = new QSlider(Qt::Horizontal, sample);
+    slider->setValue(40);
+    slider->setFixedWidth(110);
+    sl->addWidget(slider);
+    auto *progress = new QProgressBar(sample);
+    progress->setValue(60);
+    progress->setFixedWidth(130);
+    sl->addWidget(progress);
+    sample->setFixedWidth(sample->sizeHint().width() + 24);
+    indented(sample);
+
+    section(QStringLiteral("Icons"));
+    const QString theme = Lcp::systemIconThemeName();
+    auto *systemIcons = new QRadioButton(theme.isEmpty() ? QStringLiteral("System icons: none is installed, so the tools' own are used")
+                                                         : QStringLiteral("System icons: the desktop's icon theme (%1)").arg(theme),
+                                         content);
+    systemIcons->setEnabled(!theme.isEmpty());
+    auto *ownIcons = new QRadioButton(QStringLiteral("LinuxCP icons: the tools' own, drawn in the Windows look"), content);
+    systemIcons->setChecked(current.icons == Lcp::Appearance::Icons::System);
+    ownIcons->setChecked(current.icons == Lcp::Appearance::Icons::BuiltIn);
+    auto *icons = new QButtonGroup(content);
+    icons->addButton(systemIcons);
+    icons->addButton(ownIcons);
+    indented(systemIcons);
+    indented(ownIcons);
+    connect(icons, &QButtonGroup::buttonToggled, this, [save, ownIcons](QAbstractButton *b, bool on) {
+        if (!on)
+            return;
+        Lcp::Appearance a = Lcp::loadAppearance();
+        a.icons = b == ownIcons ? Lcp::Appearance::Icons::BuiltIn : Lcp::Appearance::Icons::System;
+        save(a);
+    });
+    auto *iconRow = new QGroupBox(QStringLiteral("Preview"), content);
+    auto *il = new QHBoxLayout(iconRow);
+    il->setSpacing(10);
+    for (const char *name : {"computer", "drive-harddisk", "folder", "network-wired", "system-users", "preferences-system-services",
+                             "utilities-log-viewer", "chronometer", "security-high", "dialog-warning", "edit-find", "document-save"}) {
+        auto *l = new QLabel(iconRow);
+        l->setPixmap(QIcon::fromTheme(QLatin1String(name)).pixmap(32, 32));
+        l->setToolTip(QLatin1String(name));
+        il->addWidget(l);
+    }
+    iconRow->setFixedWidth(iconRow->sizeHint().width() + 24);
+    indented(iconRow);
+
+    col->addSpacing(16);
+    auto *where = new QLabel(QStringLiteral("<span style='color:gray'>Kept in %1%2, for all of the tools.</span>")
+                                 .arg(Lcp::appearanceFile().toHtmlEscaped(),
+                                      Lcp::isRoot() ? QStringLiteral(" (%1's, also as root)").arg(Lcp::desktopUserName().toHtmlEscaped())
+                                                    : QString()),
+                             content);
+    where->setWordWrap(true);
+    col->addWidget(where);
+    col->addStretch(1);
+    row->addWidget(content, 1);
+    return w;
+}
+
+void MainWindow::applyIcons()
+{
+    setWindowIcon(Lcp::themedIcon("preferences-system", QStyle::SP_ComputerIcon));
+    m_backAction->setIcon(Lcp::themedIcon("go-previous", QStyle::SP_ArrowBack));
+    m_forwardAction->setIcon(Lcp::themedIcon("go-next", QStyle::SP_ArrowForward));
+    m_upAction->setIcon(Lcp::themedIcon("go-up", QStyle::SP_ArrowUp));
+    m_addMenuAction->setIcon(Lcp::themedIcon("list-add", QStyle::SP_FileDialogNewFolder));
+    m_removeMenuAction->setIcon(Lcp::themedIcon("list-remove", QStyle::SP_TrashIcon));
+    m_restartAsRootAction->setIcon(Lcp::themedIcon("security-high", QStyle::SP_VistaShield));
+}
+
+void MainWindow::refreshLook()
+{
+    applyIcons();
+    m_listHeading->setStyleSheet(QStringLiteral("color: %1").arg(headingColor()));
+    if (QWidget *old = m_home->takeWidget())
+        old->deleteLater();
+    QWidget *home = buildHome();
+    home->setAutoFillBackground(true);
+    home->setBackgroundRole(QPalette::Base);
+    m_home->setWidget(home);
+    navigate(m_place, false);
 }
 
 void MainWindow::fillList(const QList<const Lcp::Component *> &items, bool withFolders)
@@ -497,7 +697,7 @@ void MainWindow::fillList(const QList<const Lcp::Component *> &items, bool withF
     }
     for (const Lcp::Component *c : items) {
         auto *i = new QListWidgetItem(componentIcon(c->icon), c->title, m_list);
-        i->setData(ProgramRole, c->program);
+        i->setData(ProgramRole, keyOf(*c));
         i->setToolTip(QStringLiteral("%1\n(%2)%3").arg(c->description, c->windowsName,
                                                        Launcher::programPath(*c).isEmpty() ? QStringLiteral("\nNot installed") : QString()));
         if (Launcher::programPath(*c).isEmpty())
@@ -520,6 +720,10 @@ QString MainWindow::placeTitle(const QString &place) const
     }
     if (place.startsWith(QLatin1String("search:")))
         return QStringLiteral("Search Results in Control Panel");
+    if (place.startsWith(QLatin1String("applet:"))) {
+        const Lcp::Component *c = byKey(place);
+        return c ? QStringLiteral("Control Panel > %1 > %2").arg(c->category, c->title) : QStringLiteral("Control Panel");
+    }
     return QStringLiteral("Control Panel");
 }
 
@@ -533,8 +737,17 @@ void MainWindow::navigate(const QString &place, bool remember)
     if (place == QLatin1String("home")) {
         m_stack->setCurrentWidget(m_home);
         m_statusLabel->setText(QStringLiteral("%1 categories").arg(Lcp::categories().size()));
+    } else if (place.startsWith(QLatin1String("applet:"))) {
+        // Later, not now: the applet may be what asked for this (a choice
+        // made in it redraws everything, it too).
+        if (QWidget *old = m_categoryPage->takeWidget())
+            old->deleteLater();
+        m_categoryPage->setWidget(buildAppearanceApplet());
+        m_stack->setCurrentWidget(m_categoryPage);
+        m_statusLabel->clear();
     } else if (place.startsWith(QLatin1String("category:"))) {
-        delete m_categoryPage->takeWidget();
+        if (QWidget *old = m_categoryPage->takeWidget())
+            old->deleteLater();
         m_categoryPage->setWidget(buildCategoryPage(place.mid(9)));
         m_stack->setCurrentWidget(m_categoryPage);
         int n = 0;
@@ -597,9 +810,8 @@ void MainWindow::setView(View view)
 void MainWindow::onLink(const QString &target)
 {
     if (target.startsWith(QLatin1String("tool:"))) {
-        for (const Lcp::Component &c : Lcp::components())
-            if (c.program == target.mid(5))
-                launch(c);
+        if (const Lcp::Component *c = byKey(target.mid(5)))
+            launch(*c);
         return;
     }
     navigate(target);
@@ -607,6 +819,10 @@ void MainWindow::onLink(const QString &target)
 
 void MainWindow::launch(const Lcp::Component &component)
 {
+    if (!component.applet.isEmpty()) {
+        navigate(keyOf(component));
+        return;
+    }
     QString error;
     if (!Launcher::start(component, &error)) {
         QMessageBox::warning(this, component.title, error);
@@ -642,7 +858,7 @@ void MainWindow::showAbout()
                                       "<p>The LinuxCP tools in one window, as Windows' Control Panel: by category, as "
                                       "icons, or found by searching — their Windows names work too, in the search box "
                                       "and the address bar (services.msc, eventvwr.msc, devmgmt.msc, lusrmgr.msc, "
-                                      "taskschd.msc, ncpa.cpl, regedit).</p>"
+                                      "taskschd.msc, ncpa.cpl, wf.msc, regedit).</p>"
                                       "<p>File → Add Tools to Start Menu puts them into the desktop's menu.</p>")
                            + Lcp::aboutFooter());
 }

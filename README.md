@@ -14,8 +14,9 @@ advanced system configuration options through a unified interface.
 | [TaskScheduler](TaskScheduler/) | working | A Task Scheduler work-alike: systemd timers, crontabs, the periodic scripts and anacron in one library, with triggers in words and the next runs; create cron jobs and timers. |
 | [NetworkSettings](NetworkSettings/) | working | A Network Connections work-alike for NetworkManager: adapters with status and live activity, connection properties (IPv4/IPv6, DNS, MTU, MAC), Wi-Fi, computer name, troubleshooter. |
 | [ConfigEdit](ConfigEdit/) | working | A registry editor for Linux: every configuration file (/etc, hidden settings in the home folder) in a tree, edited with highlighting, find/replace, find in all files, and careful saving (owner, links, encoding kept; sudoers checked by visudo). |
-| [ControlPanel](ControlPanel/) | working | The Control Panel itself: the tools by category or as icons, search -- also by Windows names (`services.msc`, `regedit`, `ncpa.cpl`) -- and File → Add Tools to Start Menu. |
-| [Common](Common/) | library | What the tools share: Restart as root, the desktop user behind pkexec, the Help menu, the information bar, the list of tools. |
+| [Router](Router/) | working | WinBox for Linux: the firewall (nftables -- LinuxCP's own table and every other program's, Windows Firewall's overview, Filter/NAT/Mangle/Raw rules, address lists, live connections), interfaces with VLANs, bridges, bonds and WireGuard, addresses, routes and policy routing, DHCP client and server, DNS, queues, ping/traceroute -- kept by NetworkManager and boot services, with Safe Mode. |
+| [ControlPanel](ControlPanel/) | working | The Control Panel itself: the tools by category or as icons, search -- also by Windows names (`services.msc`, `regedit`, `ncpa.cpl`) -- File → Add Tools to Start Menu, and Appearance (`desk.cpl`): native or Fusion style, system or built-in icons. |
+| [Common](Common/) | library | What the tools share: Restart as root, the desktop user behind pkexec, the Help menu, the look (style and icons), the information bar, the list of tools, and the suite's own icons. |
 
 ## Build
 

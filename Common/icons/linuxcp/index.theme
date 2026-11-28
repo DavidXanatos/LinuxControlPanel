@@ -1,0 +1,11 @@
+[Icon Theme]
+Name=LinuxControlPanel
+Comment=The LinuxCP tools' own icons, in the Windows look
+Directories=50x50
+
+[50x50]
+Size=50
+Type=Scalable
+MinSize=8
+MaxSize=256
+Context=Applications

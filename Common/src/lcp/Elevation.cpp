@@ -2,9 +2,11 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QStandardPaths>
 
 #include <pwd.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 bool Lcp::isRoot()
@@ -44,4 +46,27 @@ bool Lcp::canElevate()
 {
     return !isRoot()
            && !QStandardPaths::findExecutable(QStringLiteral("pkexec"), {QStringLiteral("/usr/bin"), QStringLiteral("/bin")}).isEmpty();
+}
+
+void Lcp::giveToDesktopUser(const QString &path)
+{
+    if (!isRoot())
+        return;
+    struct stat home;
+    if (::stat(QFile::encodeName(desktopHome()).constData(), &home) == 0 && home.st_uid != 0)
+        if (::chown(QFile::encodeName(path).constData(), home.st_uid, home.st_gid) != 0)
+            return; // stays root's: readable by them, only not theirs to change
+}
+
+bool Lcp::makePathForDesktopUser(const QString &dir)
+{
+    QStringList made;
+    const QString home = desktopHome() + u'/';
+    for (QString d = dir; !QFileInfo::exists(d) && d.startsWith(home); d = QFileInfo(d).absolutePath())
+        made.prepend(d);
+    if (!QDir().mkpath(dir))
+        return false;
+    for (const QString &d : made)
+        giveToDesktopUser(d);
+    return true;
 }

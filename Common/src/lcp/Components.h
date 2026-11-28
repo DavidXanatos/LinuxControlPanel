@@ -12,7 +12,7 @@ namespace Lcp {
 //
 struct Component
 {
-    QString program;        // "devicemanager", in the same folder as the Control Panel
+    QString program;        // "devicemanager", in the same folder as the Control Panel ("" for an applet)
     QString title;          // "Device Manager"
     QString windowsName;    // "devmgmt.msc"
     QString description;
@@ -21,6 +21,7 @@ struct Component
     bool administrativeTool = false; // in the start menu's System section (else Settings)
     QStringList keywords;
     QString folder;         // a folders() id: shown inside that folder instead ("" = none)
+    QString applet;         // built into the Control Panel ("appearance"): opened there, no program
 };
 
 //

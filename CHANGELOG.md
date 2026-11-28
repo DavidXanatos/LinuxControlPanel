@@ -2,6 +2,47 @@
 
 All notable changes to LinuxControlPanel are listed here, newest first.
 
+## [Unreleased]
+
+### Added
+
+- **Router and Firewall** (`router`, `wf.msc`): what WinBox does for a
+  router, for Linux.
+  - Firewall on nftables: Windows Firewall's overview (incoming, routed and
+    outgoing traffic allowed or blocked unless a rule allows it, ping,
+    routing, internet sharing, allowing a port); Filter, NAT, Mangle and Raw
+    rules of every table in WinBox's columns, with a rule window that shows
+    the nft text as it is built; address lists, live connections (read over
+    netlink, no tool needed), and the tables with their chains and policies.
+  - LinuxCP keeps its own table (`inet linuxcp`), loaded at boot by its own
+    service; other programs' tables are changed in place by rule handle,
+    and rules or whole tables can be taken over.
+  - Interfaces with live rates; VLAN, bridge, bond, dummy and WireGuard
+    interfaces; addresses, routes and policy rules; ARP; DHCP client; DHCP
+    server and DNS through a dnsmasq of its own; sysctl settings; queues
+    (cake, tbf, fq_codel); ping, traceroute and DNS lookup; a log of every
+    change. Network settings are kept by NetworkManager.
+  - Safe Mode: changes undo themselves after a countdown unless kept, by a
+    script that runs even if the window is gone.
+- **Control Panel**: the Appearance applet (`desk.cpl`) in a new category,
+  Appearance and Personalization: the style of all the tools, the
+  desktop's own or Qt's Fusion, and their icons, the system's icon theme or
+  the suite's own. It applies to the Control Panel at once and to each tool
+  at its next start, also when run as root.
+- **Built-in icons**: the icon theme `linuxcp`, one 50x50 icon in the
+  Windows look for each of the 122 icons the tools use, drawn by a small
+  generator program (`Common/icons/generator`) and compiled into every tool.
+
+### Fixed
+
+- Restart as root failed where the session sets no `XAUTHORITY` (Raspberry
+  Pi OS and other X11 logins): the root instance looked for root's own
+  `~/.Xauthority`, could not open the display, and the failure read as a
+  refused authentication. The user's `~/.Xauthority` is now handed over,
+  with the same session variables RootCommander passes. A failure now says
+  whether authentication was cancelled, not authorised, or the root
+  instance itself did not start.
+
 ## [1.0.1] - 2026-11-28
 
 ### Added

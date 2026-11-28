@@ -1,5 +1,6 @@
 #include "lcp/AppShell.h"
 
+#include "lcp/Appearance.h"
 #include "lcp/RootRestart.h"
 
 #include <QAction>
@@ -7,7 +8,6 @@
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QDesktopServices>
-#include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QMainWindow>
@@ -24,17 +24,9 @@ void Lcp::setupApplication(const QString &name, const QString &desktopFile, cons
     if (!qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
         return;
     QGuiApplication::setDesktopFileName(desktopFile);
-    // Without a desktop's platform theme (a root window, a bare X server) Qt
-    // knows no icon theme and draws almost none: take an installed one.
-    const QString theme = QIcon::themeName();
-    if (theme.isEmpty() || theme == QLatin1String("hicolor")) {
-        for (const char *candidate : {"breeze", "Adwaita", "oxygen"}) {
-            if (QFileInfo::exists(QStringLiteral("/usr/share/icons/%1/index.theme").arg(QLatin1String(candidate)))) {
-                QIcon::setThemeName(QLatin1String(candidate));
-                break;
-            }
-        }
-    }
+    // The suite's look as the user chose it (Control Panel > Appearance),
+    // and an installed icon theme where the desktop gives none.
+    applyAppearance(loadAppearance());
 }
 
 void Lcp::addElevatedReadyOption(QCommandLineParser &parser)
